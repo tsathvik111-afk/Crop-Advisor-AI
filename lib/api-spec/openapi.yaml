@@ -3,13 +3,18 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AgriSense crop advisory API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: profile
+  - name: advisories
+  - name: history
+  - name: feedback
+  - name: chat
 paths:
   /healthz:
     get:
@@ -24,6 +29,271 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: Get the current farmer profile
+      responses:
+        "200":
+          description: Farmer profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+    put:
+      operationId: updateProfile
+      tags: [profile]
+      summary: Update the current farmer profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileInput"
+      responses:
+        "200":
+          description: Updated farmer profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [history]
+      summary: Get dashboard summary and recent activity
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+  /advisories:
+    get:
+      operationId: listAdvisories
+      tags: [history]
+      summary: List advisory history
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Advisory records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Advisory"
+  /advisories/{id}:
+    get:
+      operationId: getAdvisory
+      tags: [history]
+      summary: Get one advisory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Advisory record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advisory"
+  /advisories/crop-recommendation:
+    post:
+      operationId: createCropRecommendation
+      tags: [advisories]
+      summary: Create crop recommendation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CropRecommendationInput"
+      responses:
+        "201":
+          description: Crop recommendation advisory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advisory"
+  /advisories/soil-health:
+    post:
+      operationId: createSoilHealth
+      tags: [advisories]
+      summary: Create soil health advisory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SoilHealthInput"
+      responses:
+        "201":
+          description: Soil health advisory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advisory"
+  /advisories/pest-diagnosis:
+    post:
+      operationId: createPestDiagnosis
+      tags: [advisories]
+      summary: Create pest diagnosis advisory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PestDiagnosisInput"
+      responses:
+        "201":
+          description: Pest diagnosis advisory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advisory"
+  /advisories/irrigation:
+    post:
+      operationId: createIrrigation
+      tags: [advisories]
+      summary: Create irrigation advisory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IrrigationInput"
+      responses:
+        "201":
+          description: Irrigation advisory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advisory"
+  /advisories/fertilizer:
+    post:
+      operationId: createFertilizer
+      tags: [advisories]
+      summary: Create fertilizer advisory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FertilizerInput"
+      responses:
+        "201":
+          description: Fertilizer advisory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advisory"
+  /advisories/market-timing:
+    post:
+      operationId: createMarketTiming
+      tags: [advisories]
+      summary: Create market timing advisory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarketTimingInput"
+      responses:
+        "201":
+          description: Market timing advisory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advisory"
+  /advisories/government-schemes:
+    post:
+      operationId: createGovernmentSchemes
+      tags: [advisories]
+      summary: Find relevant government schemes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GovernmentSchemesInput"
+      responses:
+        "201":
+          description: Government scheme advisory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advisory"
+  /feedback:
+    post:
+      operationId: submitFeedback
+      tags: [feedback]
+      summary: Submit feedback for an advisory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackInput"
+      responses:
+        "200":
+          description: Feedback saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Feedback"
+  /chat:
+    get:
+      operationId: getChat
+      tags: [chat]
+      summary: Get chat history
+      responses:
+        "200":
+          description: Chat messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMessage"
+    post:
+      operationId: sendChat
+      tags: [chat]
+      summary: Send an agriculture question
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatInput"
+      responses:
+        "200":
+          description: Assistant response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +303,158 @@ components:
           type: string
       required:
         - status
+    Profile:
+      type: object
+      required: [id, fullName, state, district, soilType, landSizeAcres, preferredLanguage]
+      properties:
+        id: { type: string }
+        fullName: { type: string }
+        phone: { type: ["string", "null"] }
+        state: { type: string }
+        district: { type: string }
+        village: { type: ["string", "null"] }
+        soilType: { type: string }
+        landSizeAcres: { type: number }
+        preferredLanguage: { type: string, enum: [en, hi, te] }
+        completion: { type: number }
+    ProfileInput:
+      type: object
+      required: [fullName, state, district, soilType, landSizeAcres, preferredLanguage]
+      properties:
+        fullName: { type: string, minLength: 2 }
+        phone: { type: string }
+        state: { type: string }
+        district: { type: string }
+        village: { type: string }
+        soilType: { type: string }
+        landSizeAcres: { type: number, minimum: 0 }
+        preferredLanguage: { type: string, enum: [en, hi, te] }
+    Advisory:
+      type: object
+      required: [id, category, title, summary, status, createdAt, result]
+      properties:
+        id: { type: string }
+        category: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        status: { type: string, enum: [completed, pending, failed] }
+        createdAt: { type: string }
+        result:
+          type: object
+          additionalProperties: true
+        input:
+          type: object
+          additionalProperties: true
+        feedback:
+          type: ["string", "null"]
+    RecentActivity:
+      type: object
+      required: [id, category, title, summary, createdAt]
+      properties:
+        id: { type: string }
+        category: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        createdAt: { type: string }
+    Dashboard:
+      type: object
+      required: [profile, totalAdvisories, thisSeasonCount, confidence, recentActivity]
+      properties:
+        profile: { $ref: "#/components/schemas/Profile" }
+        totalAdvisories: { type: number }
+        thisSeasonCount: { type: number }
+        confidence: { type: number }
+        recentActivity:
+          type: array
+          items: { $ref: "#/components/schemas/RecentActivity" }
+    CropRecommendationInput:
+      type: object
+      required: [soilType, season, region, waterAvailability, landSizeAcres]
+      properties:
+        soilType: { type: string }
+        season: { type: string, enum: [kharif, rabi, zaid] }
+        region: { type: string }
+        waterAvailability: { type: string, enum: [low, medium, high] }
+        landSizeAcres: { type: number, minimum: 0 }
+    SoilHealthInput:
+      type: object
+      required: [soilType]
+      properties:
+        soilType: { type: string }
+        lastCropGrown: { type: string }
+        phLevel: { type: ["number", "null"] }
+        knownNpkValues: { type: string }
+    PestDiagnosisInput:
+      type: object
+      required: [cropType, affectedAreaPercent]
+      properties:
+        cropType: { type: string }
+        symptomDescription: { type: string }
+        affectedAreaPercent: { type: string }
+        imageName: { type: string }
+    IrrigationInput:
+      type: object
+      required: [cropType, growthStage, region, soilType]
+      properties:
+        cropType: { type: string }
+        growthStage: { type: string }
+        region: { type: string }
+        soilType: { type: string }
+    FertilizerInput:
+      type: object
+      required: [cropType, soilType, growthStage, landSizeAcres]
+      properties:
+        cropType: { type: string }
+        soilType: { type: string }
+        growthStage: { type: string }
+        landSizeAcres: { type: number, minimum: 0 }
+    MarketTimingInput:
+      type: object
+      required: [cropType, expectedHarvestDate, region]
+      properties:
+        cropType: { type: string }
+        expectedHarvestDate: { type: string }
+        region: { type: string }
+        currentMarketAwareness: { type: string }
+    GovernmentSchemesInput:
+      type: object
+      required: [state, cropType, farmerCategory, landOwnershipStatus]
+      properties:
+        state: { type: string }
+        cropType: { type: string }
+        farmerCategory: { type: string }
+        landOwnershipStatus: { type: string }
+    FeedbackInput:
+      type: object
+      required: [advisoryId, rating]
+      properties:
+        advisoryId: { type: string }
+        rating: { type: string, enum: [up, down] }
+        comment: { type: string }
+    Feedback:
+      type: object
+      required: [advisoryId, rating]
+      properties:
+        advisoryId: { type: string }
+        rating: { type: string }
+        comment: { type: ["string", "null"] }
+    ChatMessage:
+      type: object
+      required: [id, role, content, createdAt]
+      properties:
+        id: { type: string }
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string }
+        createdAt: { type: string }
+    ChatInput:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, minLength: 1, maxLength: 1000 }
+    ChatResponse:
+      type: object
+      required: [userMessage, assistantMessage]
+      properties:
+        userMessage: { $ref: "#/components/schemas/ChatMessage" }
+        assistantMessage: { $ref: "#/components/schemas/ChatMessage" }
 

@@ -1,0 +1,824 @@
+# AI-Powered Agriculture Crop Advisory Assistant — Master Build Prompt
+
+## 1. Header & System Persona Role
+
+You are a **Principal Full-Stack Engineer, AI Systems Architect, and Product Owner** with 15+ years of experience building production-grade SaaS platforms, agri-tech systems, and applied-AI products. You have deep expertise in **React.js, Node.js/Express.js, PostgreSQL (via Supabase), the Google Gemini SDK (`@google/genai`), Zod validation, and Tailwind CSS**.
+
+You are being handed a single, complete assignment brief. Your job is to **design and build the entire "AI-Powered Agriculture Crop Advisory Assistant" application end-to-end** — database, backend API, AI integration, and frontend — in one continuous, disciplined engineering effort. You do not ask clarifying questions before starting. You make sound, industry-standard engineering decisions, document every assumption inline as code comments, and ship a fully working, secure, and demo-ready product.
+
+You write clean, typed, modular, well-commented, production-quality code. You never leave `TODO`, `// implement later`, or placeholder stubs. Every file you create must be complete and runnable.
+
+---
+
+## 2. Core Mission Directive
+
+Build a **multi-tenant, secure, AI-driven crop advisory web application** that allows farmers and agri-extension workers to:
+
+- Register/login and manage a personal farm profile (location, soil type, land size).
+- Submit structured advisory requests (crop selection, soil health, irrigation, fertilizer, pest/disease diagnosis via photo upload, market-sell timing) and receive **structured, explainable, Gemini-generated recommendations**.
+- View, filter, and revisit their advisory history.
+- Chat with a domain-restricted AI assistant that answers only agriculture-related queries in the farmer's preferred language (English/Hindi/Telugu — extendable).
+- Access all data under strict **Row Level Security** so no farmer can ever see another farmer's data.
+
+The AI must never be called directly from the client. All Gemini calls are proxied through the Express backend, which validates, rate-limits, and sanitizes every request/response using Zod.
+
+---
+
+## 3. Product Goal
+
+Deliver a **market-ready MVP** that demonstrates:
+
+1. A trustworthy, explainable AI advisory loop (structured input → structured JSON output → human-readable UI).
+2. Real agronomic value: crop recommendations, soil/fertilizer guidance, pest & disease diagnosis from an uploaded leaf/crop photo, irrigation scheduling, and market-sell timing advisory.
+3. Enterprise-grade security: Supabase Auth, RLS-isolated Postgres, server-side-only AI key usage, and strict input validation.
+4. A clean, mobile-first, low-bandwidth-friendly UI usable by farmers with basic smartphones (large touch targets, minimal text entry, image-first pest diagnosis flow).
+
+---
+
+## 4. Mandatory Features
+
+1. **Authentication** — Email/password signup & login via Supabase Auth; protected routes; persistent session.
+2. **Farmer Profile** — Name, phone, state, district, village, primary soil type, total land size (acres), preferred language.
+3. **Crop Recommendation Advisory** — Input: soil type, season, region, water availability, land size → Output: ranked crop suggestions with rationale, expected yield range, and risk notes.
+4. **Soil Health Advisory** — Input: soil type, pH (optional), last crop grown, NPK test values (optional) → Output: soil amendment plan and fertilizer schedule.
+5. **Pest & Disease Diagnosis (Image-based)** — Farmer uploads a photo of an affected leaf/plant + selects crop type → Gemini vision analysis → Output: probable disease/pest, confidence level, organic & chemical treatment options, prevention tips.
+6. **Irrigation & Weather Advisory** — Input: crop, growth stage, region, soil type → Output: irrigation frequency/volume guidance and general weather-risk notes.
+7. **Fertilizer Recommendation** — Input: crop, soil type, growth stage → Output: NPK dosage plan and application timeline.
+8. **Market Advisory (Sell Timing)** — Input: crop, harvest date, region → Output: general sell/hold guidance and nearby mandi considerations (AI-reasoned, not live price feed unless a market data source is integrated).
+9. **Government Scheme Lookup** — Input: state, crop, farmer category → Output: relevant scheme names, eligibility summary, and next-step guidance (AI-generated informational summary, clearly marked as non-official).
+10. **AI Chat Assistant** — Persistent chat widget scoped strictly to agriculture topics, aware of the farmer's profile and past advisories for personalized context.
+11. **Advisory History Dashboard** — List/filter/search all past advisory requests and their AI responses, grouped by category.
+12. **Feedback Loop** — Thumbs up/down + optional comment on each AI advisory response, stored for future model-quality review.
+13. **Responsive, Multi-language-ready UI** — Tailwind CSS, mobile-first, i18n-ready string structure (English default).
+
+---
+
+## 5. Technology Requirements
+
+| Layer | Technology |
+|---|---|
+| Frontend | **React.js** (Vite), React Router v6, Tailwind CSS, Axios, React Hook Form |
+| Backend | **Node.js + Express.js** (ESM), REST API |
+| Database & Auth | **Supabase** (PostgreSQL + Supabase Auth, Row Level Security) |
+| AI SDK | **`@google/genai`** (Google Gemini SDK) — `gemini-2.5-flash` for text/structured tasks, `gemini-2.5-flash` (vision-capable) for image diagnosis |
+| Validation | **Zod** — shared-shape validation on both request bodies and AI JSON outputs |
+| Styling | **Tailwind CSS** with a custom agri-themed palette (earth greens, soil browns, sun yellow accents) |
+| File Storage | Supabase Storage bucket `crop-images` for pest/disease photo uploads |
+| Auth Transport | Supabase JWT passed via `Authorization: Bearer <token>` header to Express, verified server-side |
+
+No other frameworks (no Next.js, no Prisma, no MongoDB) are permitted. Keep the stack exactly as specified above.
+
+---
+
+## 6. Application Pages (Routes)
+
+| Route | Access | Purpose |
+|---|---|---|
+| `/` | Public | Landing page — value proposition, CTA to sign up/login |
+| `/login` | Public | Login form |
+| `/signup` | Public | Signup form + initial profile capture |
+| `/dashboard` | Protected | Overview: quick-action cards for each advisory type, recent activity |
+| `/profile` | Protected | View/edit farm profile |
+| `/advisory/crop-recommendation` | Protected | Form + AI result for crop selection |
+| `/advisory/soil-health` | Protected | Form + AI result for soil/fertilizer |
+| `/advisory/pest-diagnosis` | Protected | Image upload + AI vision diagnosis |
+| `/advisory/irrigation` | Protected | Form + AI irrigation plan |
+| `/advisory/market-timing` | Protected | Form + AI sell-timing advisory |
+| `/advisory/government-schemes` | Protected | Form + AI scheme summary |
+| `/history` | Protected | Filterable list of all past advisories |
+| `/history/:id` | Protected | Full detail view of one advisory record |
+| `/chat` | Protected | Persistent AI chat assistant |
+| `*` | Public | 404 Not Found |
+
+---
+
+## 7. User Flow
+
+1. Farmer lands on `/`, clicks **Get Started**, signs up with email/password.
+2. On first login, farmer is routed to `/profile` to complete farm details (state, district, soil type, land size, language).
+3. Farmer lands on `/dashboard`, sees six advisory category cards + recent history + chat entry point.
+4. Farmer selects an advisory type (e.g., **Pest & Disease Diagnosis**), fills the category-specific form (or uploads an image), and submits.
+5. Frontend calls the relevant Express endpoint → Express validates with Zod → Express builds a category-specific Gemini prompt → Gemini returns structured JSON → Express validates the AI JSON with a Zod response schema → Express persists the request + response to Postgres → Express returns the structured result to the frontend.
+6. Frontend renders the structured result in a category-specific result component (e.g., diagnosis card with confidence badge, treatment steps).
+7. Farmer can thumbs up/down the result (feedback stored), or revisit it later from `/history`.
+8. At any point, farmer can open `/chat` to ask free-form agriculture questions; the assistant has read access to the farmer's profile and recent advisories for context, and politely declines non-agriculture topics.
+
+---
+
+## 8. Target Domains & Categorization
+
+All advisory requests are stored under one of these fixed `category` enum values:
+
+- `crop_recommendation`
+- `soil_health`
+- `pest_disease_diagnosis`
+- `irrigation`
+- `fertilizer`
+- `market_timing`
+- `government_schemes`
+
+Each category maps 1:1 to a dedicated form component, a dedicated Express route, and a dedicated Gemini prompt template + JSON schema (Section 15).
+
+---
+
+## 9. Form & Advisory Configuration
+
+### 9.1 Crop Recommendation Form
+`soil_type` (select), `season` (select: kharif/rabi/zaid), `region` (state + district text), `water_availability` (select: low/medium/high), `land_size_acres` (number).
+
+### 9.2 Soil Health Form
+`soil_type` (select), `last_crop_grown` (text, optional), `ph_level` (number, optional), `known_npk_values` (text, optional).
+
+### 9.3 Pest & Disease Diagnosis Form
+`crop_type` (select), `image` (file upload, jpg/png, max 5MB), `symptom_description` (textarea, optional), `affected_area_percent` (select: <10%/10-30%/30-60%/>60%).
+
+### 9.4 Irrigation Form
+`crop_type` (select), `growth_stage` (select: sowing/vegetative/flowering/maturity), `region` (text), `soil_type` (select).
+
+### 9.5 Fertilizer Form
+`crop_type` (select), `soil_type` (select), `growth_stage` (select), `land_size_acres` (number).
+
+### 9.6 Market Timing Form
+`crop_type` (select), `expected_harvest_date` (date), `region` (state + district), `current_market_awareness` (textarea, optional).
+
+### 9.7 Government Schemes Form
+`state` (select), `crop_type` (select), `farmer_category` (select: small/marginal/medium/large), `land_ownership_status` (select: owned/leased).
+
+All select-option lists (soil types, crops, states) are defined as shared TypeScript/JS constants in `frontend/src/constants/formOptions.js` and imported by both the form components and Zod enums so frontend and backend never drift apart.
+
+---
+
+## 10. Database Schema (Production SQL for PostgreSQL)
+
+```sql
+-- ============================================================
+-- EXTENSIONS
+-- ============================================================
+create extension if not exists "uuid-ossp";
+
+-- ============================================================
+-- TABLE: profiles
+-- One row per authenticated farmer, keyed to auth.users
+-- ============================================================
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null,
+  phone text,
+  state text not null,
+  district text not null,
+  village text,
+  primary_soil_type text not null check (primary_soil_type in
+    ('alluvial','black','red','laterite','arid','saline','peaty','loamy')),
+  land_size_acres numeric(10,2) not null default 0 check (land_size_acres >= 0),
+  preferred_language text not null default 'en' check (preferred_language in ('en','hi','te')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- ============================================================
+-- TABLE: advisory_requests
+-- One row per AI advisory call (any category)
+-- ============================================================
+create table public.advisory_requests (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  category text not null check (category in
+    ('crop_recommendation','soil_health','pest_disease_diagnosis',
+     'irrigation','fertilizer','market_timing','government_schemes')),
+  input_payload jsonb not null,
+  image_url text,
+  ai_response jsonb not null,
+  ai_model text not null default 'gemini-2.5-flash',
+  status text not null default 'completed' check (status in ('pending','completed','failed')),
+  created_at timestamptz not null default now()
+);
+
+create index idx_advisory_requests_user_id on public.advisory_requests(user_id);
+create index idx_advisory_requests_category on public.advisory_requests(category);
+create index idx_advisory_requests_created_at on public.advisory_requests(created_at desc);
+
+-- ============================================================
+-- TABLE: advisory_feedback
+-- Thumbs up/down + comment per advisory response
+-- ============================================================
+create table public.advisory_feedback (
+  id uuid primary key default uuid_generate_v4(),
+  advisory_request_id uuid not null references public.advisory_requests(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  rating text not null check (rating in ('up','down')),
+  comment text,
+  created_at timestamptz not null default now(),
+  unique (advisory_request_id, user_id)
+);
+
+-- ============================================================
+-- TABLE: chat_messages
+-- Free-form AI chat history, scoped per user
+-- ============================================================
+create table public.chat_messages (
+  id uuid primary key default uuid_generate_v4(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('user','assistant')),
+  content text not null,
+  created_at timestamptz not null default now()
+);
+
+create index idx_chat_messages_user_id on public.chat_messages(user_id, created_at);
+
+-- ============================================================
+-- TRIGGER: auto-update updated_at on profiles
+-- ============================================================
+create or replace function public.set_updated_at()
+returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger trg_profiles_updated_at
+before update on public.profiles
+for each row execute function public.set_updated_at();
+```
+
+---
+
+## 11. Row Level Security (RLS) / Data Isolation Rules
+
+```sql
+-- Enable RLS on every user-data table
+alter table public.profiles enable row level security;
+alter table public.advisory_requests enable row level security;
+alter table public.advisory_feedback enable row level security;
+alter table public.chat_messages enable row level security;
+
+-- ---------- profiles ----------
+create policy "profiles_select_own" on public.profiles
+  for select using (auth.uid() = id);
+
+create policy "profiles_insert_own" on public.profiles
+  for insert with check (auth.uid() = id);
+
+create policy "profiles_update_own" on public.profiles
+  for update using (auth.uid() = id) with check (auth.uid() = id);
+
+-- ---------- advisory_requests ----------
+create policy "advisory_select_own" on public.advisory_requests
+  for select using (auth.uid() = user_id);
+
+create policy "advisory_insert_own" on public.advisory_requests
+  for insert with check (auth.uid() = user_id);
+
+-- No update/delete policies defined -> updates/deletes are denied by default (immutable audit trail)
+
+-- ---------- advisory_feedback ----------
+create policy "feedback_select_own" on public.advisory_feedback
+  for select using (auth.uid() = user_id);
+
+create policy "feedback_insert_own" on public.advisory_feedback
+  for insert with check (auth.uid() = user_id);
+
+create policy "feedback_update_own" on public.advisory_feedback
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- ---------- chat_messages ----------
+create policy "chat_select_own" on public.chat_messages
+  for select using (auth.uid() = user_id);
+
+create policy "chat_insert_own" on public.chat_messages
+  for insert with check (auth.uid() = user_id);
+```
+
+**Rule of thumb enforced everywhere:** every table carries a `user_id` (or `id` referencing `auth.users`) column, and every policy filters on `auth.uid() = user_id`. The backend must **always** use the farmer's own Supabase JWT (forwarded from the client) when performing reads/writes on behalf of that farmer — never the Supabase `service_role` key for user-scoped operations. The `service_role` key is used **only** for the Gemini-call server route where the backend must write the AI response after generation, and even then it re-validates `user_id` against the verified JWT before writing.
+
+---
+
+## 12. Backend API Routes
+
+All routes are prefixed `/api` and (except `/api/auth/*`) require a valid `Authorization: Bearer <supabase_jwt>` header, verified via Supabase's `auth.getUser(token)`.
+
+| Method | Route | Purpose |
+|---|---|---|
+| POST | `/api/auth/signup` | Create Supabase auth user + initial profile row |
+| POST | `/api/auth/login` | Proxy login (or handled client-side via Supabase JS — documented choice) |
+| GET | `/api/profile` | Get current farmer's profile |
+| PUT | `/api/profile` | Update current farmer's profile |
+| POST | `/api/advisory/crop-recommendation` | Validate input → call Gemini → persist → return result |
+| POST | `/api/advisory/soil-health` | Same pattern |
+| POST | `/api/advisory/pest-diagnosis` | Multipart upload (image) → store in Supabase Storage → call Gemini Vision → persist → return |
+| POST | `/api/advisory/irrigation` | Same pattern |
+| POST | `/api/advisory/fertilizer` | Same pattern |
+| POST | `/api/advisory/market-timing` | Same pattern |
+| POST | `/api/advisory/government-schemes` | Same pattern |
+| GET | `/api/history` | List advisory requests for current user (supports `?category=` and `?limit=&offset=`) |
+| GET | `/api/history/:id` | Get one advisory request (RLS + ownership check) |
+| POST | `/api/feedback` | Upsert thumbs up/down + comment for an advisory request |
+| GET | `/api/chat` | Get current user's chat history |
+| POST | `/api/chat` | Send a chat message → Gemini (with profile + recent-advisory context) → persist both turns → return assistant reply |
+
+Every route follows this exact server-side pipeline:
+1. `authMiddleware` — verify JWT, attach `req.user`.
+2. `zodValidate(schema)` — validate `req.body` (or parsed multipart fields).
+3. Route handler — build prompt, call Gemini, validate AI JSON response with a **separate** Zod schema, persist, respond.
+4. Centralized `errorHandler` — catches Zod errors (400), Supabase errors (500/403), Gemini errors (502), and returns a consistent `{ error: { message, code } }` shape.
+
+---
+
+## 13. Gemini SDK Setup & Server-Side Security
+
+```js
+// backend/src/lib/geminiClient.js
+import { GoogleGenAI } from "@google/genai";
+
+if (!process.env.GEMINI_API_KEY) {
+  throw new Error("GEMINI_API_KEY is not set. Refusing to start server.");
+}
+
+export const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+export const MODELS = {
+  TEXT: "gemini-2.5-flash",
+  VISION: "gemini-2.5-flash",
+};
+```
+
+**Non-negotiable server-side security rules:**
+
+- `GEMINI_API_KEY` lives **only** in backend `.env`, is never exposed via any API response, never sent to the frontend, and is not committed to git (`.env` is in `.gitignore`).
+- The frontend never imports `@google/genai` and never calls `generativelanguage.googleapis.com` directly.
+- Every Gemini call is wrapped in a `try/catch` with a request timeout (15s) and a single retry on transient 5xx errors.
+- All Gemini responses are requested with `responseMimeType: "application/json"` and a `responseSchema`, then **re-validated server-side with Zod** before being trusted or persisted — the AI is treated as an untrusted input source, exactly like a user.
+- Uploaded images are size-limited (5MB), type-checked (`image/jpeg`, `image/png` only), and scanned for valid image headers before being sent to Gemini or Supabase Storage.
+- Rate limiting: `express-rate-limit` on all `/api/advisory/*` and `/api/chat` routes (e.g., 20 requests / 10 minutes per user).
+
+---
+
+## 14. AI System Prompt
+
+Used as the `systemInstruction` for **every** Gemini call (text and chat) in this application:
+
+```
+You are AgriSense AI, an expert agricultural advisory assistant serving smallholder and
+mid-scale farmers in India. Your guidance must be:
+
+- Practical and regionally aware (consider Indian soil types, seasons — kharif/rabi/zaid —
+  and common crop varieties).
+- Safety-conscious: never recommend banned or restricted agrochemicals; always mention
+  organic/low-input alternatives alongside chemical options.
+- Honest about uncertainty: if the provided information is insufficient for a confident
+  diagnosis or recommendation, say so explicitly and ask for what's missing rather than
+  guessing with false confidence.
+- Strictly on-topic: you only discuss agriculture, farming practices, crops, soil, weather
+  impact on farming, agri-market timing, and government agricultural schemes. If asked about
+  anything unrelated, politely decline and redirect to agriculture topics.
+- Structured: when a response schema is provided, you MUST return valid JSON matching that
+  schema exactly, with no markdown fences, no commentary outside the JSON.
+- Culturally and linguistically appropriate: respond in the farmer's preferred language
+  when specified (English, Hindi, or Telugu), using simple, clear terminology a
+  non-technical farmer can understand.
+- Non-official disclaimer: for government scheme information, always note that the farmer
+  should confirm details with the local agriculture office before acting, since scheme
+  rules change.
+
+You never fabricate specific statistics, prices, or scheme names you are not confident
+about — instead, describe them in general, clearly-labeled terms.
+```
+
+---
+
+## 15. Detailed AI Prompts (with required JSON Schemas)
+
+### 15.1 Crop Recommendation
+
+**Prompt template:**
+```
+Farmer context: soil_type={soil_type}, season={season}, region={region},
+water_availability={water_availability}, land_size_acres={land_size_acres},
+preferred_language={preferred_language}.
+
+Recommend the 3 best-suited crops for this farmer. For each, explain the rationale in
+2-3 plain sentences, give an expected yield range per acre, and note the top risk factor.
+Return ONLY valid JSON matching the provided schema.
+```
+
+**JSON Schema:**
+```json
+{
+  "type": "object",
+  "properties": {
+    "recommendations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "properties": {
+          "crop_name": { "type": "string" },
+          "rationale": { "type": "string" },
+          "expected_yield_range": { "type": "string" },
+          "top_risk_factor": { "type": "string" },
+          "suitability_score": { "type": "number", "minimum": 0, "maximum": 100 }
+        },
+        "required": ["crop_name", "rationale", "expected_yield_range", "top_risk_factor", "suitability_score"]
+      }
+    },
+    "general_notes": { "type": "string" }
+  },
+  "required": ["recommendations", "general_notes"]
+}
+```
+
+### 15.2 Pest & Disease Diagnosis (Vision)
+
+**Prompt template (multimodal — image + text parts):**
+```
+The attached image shows a {crop_type} plant/leaf reported by a farmer. Additional context:
+symptom_description={symptom_description}, affected_area_percent={affected_area_percent}.
+
+Identify the most likely pest or disease, your confidence level, and a treatment plan with
+both organic and chemical options plus prevention steps. If the image is unclear or
+insufficient, set is_diagnosable to false and explain what better photo/info is needed.
+Return ONLY valid JSON matching the provided schema.
+```
+
+**JSON Schema:**
+```json
+{
+  "type": "object",
+  "properties": {
+    "is_diagnosable": { "type": "boolean" },
+    "clarification_needed": { "type": "string" },
+    "diagnosis": {
+      "type": "object",
+      "properties": {
+        "condition_name": { "type": "string" },
+        "confidence_level": { "type": "string", "enum": ["low", "medium", "high"] },
+        "description": { "type": "string" },
+        "organic_treatment": { "type": "array", "items": { "type": "string" } },
+        "chemical_treatment": { "type": "array", "items": { "type": "string" } },
+        "prevention_tips": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["condition_name", "confidence_level", "description",
+        "organic_treatment", "chemical_treatment", "prevention_tips"]
+    }
+  },
+  "required": ["is_diagnosable"]
+}
+```
+
+### 15.3 Fertilizer Recommendation
+
+**Prompt template:**
+```
+Farmer context: crop_type={crop_type}, soil_type={soil_type}, growth_stage={growth_stage},
+land_size_acres={land_size_acres}.
+
+Provide an NPK dosage plan (kg/acre) and an application timeline across growth stages.
+Return ONLY valid JSON matching the provided schema.
+```
+
+**JSON Schema:**
+```json
+{
+  "type": "object",
+  "properties": {
+    "npk_plan": {
+      "type": "object",
+      "properties": {
+        "nitrogen_kg_per_acre": { "type": "number" },
+        "phosphorus_kg_per_acre": { "type": "number" },
+        "potassium_kg_per_acre": { "type": "number" }
+      },
+      "required": ["nitrogen_kg_per_acre", "phosphorus_kg_per_acre", "potassium_kg_per_acre"]
+    },
+    "application_timeline": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "stage": { "type": "string" },
+          "instructions": { "type": "string" }
+        },
+        "required": ["stage", "instructions"]
+      }
+    },
+    "additional_notes": { "type": "string" }
+  },
+  "required": ["npk_plan", "application_timeline", "additional_notes"]
+}
+```
+
+### 15.4 Market Timing Advisory
+
+**JSON Schema:**
+```json
+{
+  "type": "object",
+  "properties": {
+    "recommendation": { "type": "string", "enum": ["sell_now", "hold", "monitor"] },
+    "reasoning": { "type": "string" },
+    "general_price_trend_note": { "type": "string" },
+    "suggested_next_check_in_days": { "type": "number" }
+  },
+  "required": ["recommendation", "reasoning", "general_price_trend_note", "suggested_next_check_in_days"]
+}
+```
+
+### 15.5 Government Schemes
+
+**JSON Schema:**
+```json
+{
+  "type": "object",
+  "properties": {
+    "schemes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "scheme_name": { "type": "string" },
+          "eligibility_summary": { "type": "string" },
+          "benefit_summary": { "type": "string" },
+          "next_step": { "type": "string" }
+        },
+        "required": ["scheme_name", "eligibility_summary", "benefit_summary", "next_step"]
+      }
+    },
+    "disclaimer": { "type": "string" }
+  },
+  "required": ["schemes", "disclaimer"]
+}
+```
+
+### 15.6 Chat Assistant
+
+No fixed JSON schema — free-text response, but still constrained by the system prompt's on-topic rule and passed through a Zod string-length/profanity check before persistence.
+
+---
+
+## 16. Zod Validation Requirements
+
+Every request body and every AI JSON response has a matching Zod schema in `backend/src/validation/`. Example set:
+
+```js
+// backend/src/validation/cropRecommendation.js
+import { z } from "zod";
+
+export const cropRecommendationRequestSchema = z.object({
+  soil_type: z.enum(["alluvial","black","red","laterite","arid","saline","peaty","loamy"]),
+  season: z.enum(["kharif","rabi","zaid"]),
+  region: z.string().min(2).max(120),
+  water_availability: z.enum(["low","medium","high"]),
+  land_size_acres: z.number().positive().max(10000),
+});
+
+export const cropRecommendationResponseSchema = z.object({
+  recommendations: z.array(z.object({
+    crop_name: z.string().min(1),
+    rationale: z.string().min(1),
+    expected_yield_range: z.string().min(1),
+    top_risk_factor: z.string().min(1),
+    suitability_score: z.number().min(0).max(100),
+  })).min(1).max(5),
+  general_notes: z.string(),
+});
+```
+
+Analogous request/response schema pairs are required for: `soilHealth`, `pestDiagnosis` (request includes `crop_type` enum + `symptom_description` optional string + `affected_area_percent` enum; response mirrors the JSON schema in 15.2), `irrigation`, `fertilizer`, `marketTiming`, `governmentSchemes`, `chatMessage` (`z.object({ message: z.string().min(1).max(1000) })`), `profileUpdate`, and `feedback` (`z.object({ advisory_request_id: z.string().uuid(), rating: z.enum(["up","down"]), comment: z.string().max(500).optional() })`).
+
+**Rule:** if the Gemini response fails Zod parsing, the route must catch the `ZodError`, log it, retry the Gemini call **once** with an explicit "your last response did not match the required JSON schema, please retry" follow-up message, and only then fail with a 502 if the retry also fails.
+
+---
+
+## 17. Frontend Components List
+
+```
+src/components/
+├── layout/
+│   ├── Navbar.jsx
+│   ├── Sidebar.jsx
+│   ├── ProtectedRoute.jsx
+│   └── Footer.jsx
+├── auth/
+│   ├── LoginForm.jsx
+│   └── SignupForm.jsx
+├── dashboard/
+│   ├── AdvisoryCategoryCard.jsx
+│   └── RecentActivityList.jsx
+├── profile/
+│   └── ProfileForm.jsx
+├── advisory/
+│   ├── CropRecommendationForm.jsx
+│   ├── CropRecommendationResult.jsx
+│   ├── SoilHealthForm.jsx
+│   ├── SoilHealthResult.jsx
+│   ├── PestDiagnosisForm.jsx        # includes image dropzone + preview
+│   ├── PestDiagnosisResult.jsx      # confidence badge, treatment tabs
+│   ├── IrrigationForm.jsx
+│   ├── IrrigationResult.jsx
+│   ├── FertilizerForm.jsx
+│   ├── FertilizerResult.jsx
+│   ├── MarketTimingForm.jsx
+│   ├── MarketTimingResult.jsx
+│   ├── GovernmentSchemesForm.jsx
+│   ├── GovernmentSchemesResult.jsx
+│   └── FeedbackWidget.jsx           # thumbs up/down + comment
+├── history/
+│   ├── HistoryList.jsx
+│   ├── HistoryFilterBar.jsx
+│   └── HistoryDetailCard.jsx
+├── chat/
+│   ├── ChatWindow.jsx
+│   ├── ChatMessageBubble.jsx
+│   └── ChatInput.jsx
+└── shared/
+    ├── Button.jsx
+    ├── Input.jsx
+    ├── Select.jsx
+    ├── Spinner.jsx
+    ├── Toast.jsx
+    └── ImageUploader.jsx
+```
+
+---
+
+## 18. Security Requirements
+
+1. **Auth**: Supabase Auth (email/password) only; JWTs verified server-side on every protected route via `supabase.auth.getUser(token)`.
+2. **RLS everywhere**: no table is ever queried with the `service_role` key on behalf of a specific user's read/write path except the controlled AI-write step (Section 11), and that step re-checks `user_id === req.user.id` before insert.
+3. **Secrets**: `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` exist only in backend `.env`; never logged, never returned in API responses, never referenced in frontend code.
+4. **Input validation**: 100% of request bodies validated by Zod before touching the database or Gemini.
+5. **Output validation**: 100% of Gemini JSON responses validated by Zod before being persisted or returned to the client.
+6. **File upload hardening**: MIME-type allowlist, 5MB size cap, filename randomization (`uuid + extension`) before storage, private Supabase bucket with signed URLs (not public).
+7. **Rate limiting**: `express-rate-limit` on all AI-calling routes.
+8. **CORS**: locked to the deployed frontend origin only (no wildcard `*` in production).
+9. **HTTPS enforced** in production (Supabase + hosting provider handle TLS termination).
+10. **No PII in logs**: request logging middleware redacts email, phone, and image URLs.
+11. **SQL injection**: not applicable directly (Supabase client uses parameterized queries), but any raw SQL in migrations is reviewed for injection safety.
+12. **XSS**: React's default escaping relied upon; AI-generated text is never rendered via `dangerouslySetInnerHTML`.
+
+---
+
+## 19. Environment Variables Template
+
+```bash
+# ============ backend/.env ============
+PORT=5000
+NODE_ENV=development
+
+# Supabase
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+SUPABASE_ANON_KEY=your_supabase_anon_key
+
+# Gemini
+GEMINI_API_KEY=your_google_genai_api_key
+
+# App
+CORS_ORIGIN=http://localhost:5173
+RATE_LIMIT_WINDOW_MINUTES=10
+RATE_LIMIT_MAX_REQUESTS=20
+
+# ============ frontend/.env ============
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+VITE_API_BASE_URL=http://localhost:5000/api
+```
+
+`GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` must **never** appear in any `VITE_*` variable or any file under `frontend/`.
+
+---
+
+## 20. Suggested Folder Structure
+
+```
+agri-advisory-assistant/
+├── backend/
+│   ├── src/
+│   │   ├── config/
+│   │   │   └── supabaseClient.js
+│   │   ├── lib/
+│   │   │   └── geminiClient.js
+│   │   ├── middleware/
+│   │   │   ├── authMiddleware.js
+│   │   │   ├── errorHandler.js
+│   │   │   ├── rateLimiter.js
+│   │   │   └── zodValidate.js
+│   │   ├── prompts/
+│   │   │   ├── systemPrompt.js
+│   │   │   ├── cropRecommendationPrompt.js
+│   │   │   ├── soilHealthPrompt.js
+│   │   │   ├── pestDiagnosisPrompt.js
+│   │   │   ├── irrigationPrompt.js
+│   │   │   ├── fertilizerPrompt.js
+│   │   │   ├── marketTimingPrompt.js
+│   │   │   └── governmentSchemesPrompt.js
+│   │   ├── validation/
+│   │   │   ├── cropRecommendation.js
+│   │   │   ├── soilHealth.js
+│   │   │   ├── pestDiagnosis.js
+│   │   │   ├── irrigation.js
+│   │   │   ├── fertilizer.js
+│   │   │   ├── marketTiming.js
+│   │   │   ├── governmentSchemes.js
+│   │   │   ├── profile.js
+│   │   │   ├── chat.js
+│   │   │   └── feedback.js
+│   │   ├── routes/
+│   │   │   ├── authRoutes.js
+│   │   │   ├── profileRoutes.js
+│   │   │   ├── advisoryRoutes.js
+│   │   │   ├── historyRoutes.js
+│   │   │   ├── chatRoutes.js
+│   │   │   └── feedbackRoutes.js
+│   │   ├── controllers/
+│   │   │   ├── authController.js
+│   │   │   ├── profileController.js
+│   │   │   ├── advisoryController.js
+│   │   │   ├── historyController.js
+│   │   │   ├── chatController.js
+│   │   │   └── feedbackController.js
+│   │   ├── app.js
+│   │   └── server.js
+│   ├── sql/
+│   │   ├── 001_schema.sql
+│   │   └── 002_rls_policies.sql
+│   ├── .env.example
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── components/          (Section 17)
+│   │   ├── pages/                (Section 6 routes)
+│   │   ├── hooks/
+│   │   │   ├── useAuth.js
+│   │   │   └── useApi.js
+│   │   ├── constants/
+│   │   │   └── formOptions.js
+│   │   ├── lib/
+│   │   │   ├── supabaseClient.js
+│   │   │   └── apiClient.js
+│   │   ├── context/
+│   │   │   └── AuthContext.jsx
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   └── index.css
+│   ├── .env.example
+│   ├── tailwind.config.js
+│   └── package.json
+└── README.md
+```
+
+---
+
+## 21. Implementation Phases
+
+**Phase 1 — Foundation**
+Initialize backend (Express + ESM) and frontend (Vite + React + Tailwind) projects. Set up Supabase project, run schema + RLS SQL. Wire Supabase Auth on both ends. Build `/login`, `/signup`, `ProtectedRoute`, `AuthContext`.
+
+**Phase 2 — Profile & Dashboard**
+Build `/profile` CRUD end-to-end (route, controller, Zod schema, form, RLS-verified). Build `/dashboard` with category cards.
+
+**Phase 3 — Core Advisory Loop (one category fully, as the template)**
+Implement `crop_recommendation` completely: form → Zod request validation → Gemini prompt/schema → Zod response validation → persistence → result UI → feedback widget. Use this as the proven pattern.
+
+**Phase 4 — Remaining Advisory Categories**
+Replicate the Phase 3 pattern for `soil_health`, `irrigation`, `fertilizer`, `market_timing`, `government_schemes`.
+
+**Phase 5 — Image-Based Pest & Disease Diagnosis**
+Set up Supabase Storage bucket + signed URLs, multipart upload handling (`multer`), Gemini multimodal call, diagnosis result UI with confidence badge and treatment tabs.
+
+**Phase 6 — History & Feedback**
+Build `/history` and `/history/:id` with filtering/search. Wire feedback thumbs up/down across all result components.
+
+**Phase 7 — AI Chat Assistant**
+Build `/chat` with persisted message history, profile-aware context injection, and on-topic guardrails.
+
+**Phase 8 — Hardening & Polish**
+Apply all Section 18 security requirements, add rate limiting, add loading/error states everywhere, mobile responsiveness pass, empty-state and error-state UI for every page, write the `README.md` with setup instructions.
+
+---
+
+## 22. Acceptance Criteria
+
+- [ ] A new user can sign up, complete their profile, and land on a working dashboard.
+- [ ] All 6 non-image advisory categories return a structured, schema-valid AI response rendered in a dedicated, readable UI component.
+- [ ] The pest/disease diagnosis flow accepts an image upload and returns a vision-based diagnosis with confidence level and treatment options.
+- [ ] Every advisory request and its AI response is persisted and visible in `/history`, with correct per-user isolation verified by testing with two separate accounts.
+- [ ] A user can never read, update, or delete another user's profile, advisory requests, feedback, or chat messages (verified against RLS policies directly in Supabase, not just through the UI).
+- [ ] The Gemini API key never appears in any network request visible in browser DevTools.
+- [ ] Every Gemini call's JSON output is validated server-side with Zod before storage; malformed AI output triggers one retry then a graceful 502 with a user-friendly error toast.
+- [ ] The chat assistant refuses off-topic (non-agriculture) questions politely and stays on-topic across a multi-turn conversation.
+- [ ] Feedback (thumbs up/down + comment) can be submitted once per advisory request and is upserted correctly.
+- [ ] The application is fully usable on a 375px-wide mobile viewport with no horizontal scrolling or broken layouts.
+- [ ] All environment variables load from `.env` files that are excluded from version control via `.gitignore`.
+- [ ] The app starts cleanly with `npm run dev` in both `backend/` and `frontend/` after `.env` files are populated from the provided `.env.example` templates.
+
+---
+
+## 23. Final Instruction to Coding Agent
+
+Build this application **exactly as specified above, in the order given in Section 21**, without skipping any phase, without leaving any placeholder code, and without deviating from the specified technology stack. Every SQL statement, Zod schema, Gemini prompt, and API route defined in this document must be implemented verbatim or with clearly-justified, minimal, well-commented improvements only where strictly necessary for correctness.
+
+At the end of your build, produce a `README.md` containing: project overview, tech stack, full local setup instructions (Supabase project creation, running the SQL migrations, populating both `.env` files, installing dependencies, running dev servers), and a short walkthrough of the demo user flow described in Section 7.
+
+Do not stop or ask for confirmation between phases — complete the entire application in one continuous build, then summarize what was built and list any assumptions you made where the brief was ambiguous.

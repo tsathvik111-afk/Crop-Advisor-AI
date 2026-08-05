@@ -1,6 +1,6 @@
-# [Project name]
+# AgriSense Crop Advisory
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+AgriSense is a mobile-first field journal and crop advisory workspace for farmers in India.
 
 ## Run & Operate
 
@@ -22,23 +22,36 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/agrisense/src/App.tsx` — frontend routes, advisory forms, dashboard, history, profile, and chat
+- `artifacts/agrisense/src/index.css` — AgriSense visual language and responsive theme
+- `artifacts/api-server/src/routes/agrisense.ts` — profile, advisory, history, feedback, and chat API
+- `lib/api-spec/openapi.yaml` — source-of-truth API contract
+- `lib/db/src/schema/agrisense.ts` — PostgreSQL tables for profiles, advisories, feedback, and chat
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- The frontend uses generated API hooks from the OpenAPI contract rather than hand-written request types.
+- The server owns advisory generation and persistence; the browser never receives an AI provider credential.
+- The app uses a transparent server-side advisory engine for the runnable MVP, leaving the provider boundary ready for a live Gemini connection.
+- User-scoped records are keyed by a request user identifier so the API can be connected to managed auth without changing the client contract.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- Public landing page with farmer-focused value proposition
+- Dashboard with field readiness, confidence, recent activity, and advisory entry points
+- Profile editing for location, soil, acreage, and preferred language
+- Seven advisory desks: crop recommendation, soil health, pest diagnosis, irrigation, fertilizer, market timing, and government schemes
+- Searchable advisory history with detail views and feedback
+- Agriculture-only chat assistant with persisted messages and off-topic redirection
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+No additional preferences recorded.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Run API codegen after every OpenAPI change.
+- `integer` OpenAPI fields currently produce an incompatible `zod.int()` call in this workspace's Zod version; use numeric fields and validate integer semantics in route logic when needed.
 
 ## Pointers
 

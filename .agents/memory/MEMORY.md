@@ -1,0 +1,1 @@
+- [OpenAPI integer compatibility](openapi-integer-compatibility.md) — generated Zod uses an unavailable helper for integer schemas in this workspace; prefer numeric schemas until the generator/runtime versions align.
