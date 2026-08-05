@@ -31,6 +31,7 @@ import {
   SendChatResponse,
 } from "@workspace/api-zod";
 import { logger } from "../lib/logger";
+import { generateAdvisoryResult, generateChatReply } from "../lib/gemini";
 
 const router: IRouter = Router();
 const defaultUser = "demo-farmer";
@@ -205,7 +206,8 @@ function toAdvisory(record: typeof advisoriesTable.$inferSelect, feedback?: type
 }
 
 async function createAdvisory(req: Request, category: string, input: Record<string, unknown>) {
-  const { summary, result } = makeResult(category, input);
+  const generated = await generateAdvisoryResult(category, input, makeResult(category, input));
+  const { summary, result } = generated;
   const [created] = await db.insert(advisoriesTable).values({
     userId: userId(req),
     category,
@@ -348,8 +350,10 @@ router.post("/chat", async (req, res): Promise<void> => {
   const content = parsed.data.message.trim();
   const [profile] = await db.select().from(profilesTable).where(eq(profilesTable.id, userId(req))).limit(1);
   const agricultureTerms = /(crop|soil|farm|farmer|seed|sow|irrigat|fertil|pest|disease|weather|rain|market|mandi|harvest|plant|yield|scheme|कृषि|फसल|मिट्टी|बीज)/i;
+  const recent = await db.select().from(advisoriesTable).where(eq(advisoriesTable.userId, userId(req))).orderBy(desc(advisoriesTable.createdAt)).limit(3);
   const assistantContent = agricultureTerms.test(content)
-    ? `For your ${profile?.soilType ?? "field"} soil in ${profile?.district ?? "your area"}, start with one small field check before taking action. Keep notes on moisture, crop stage, and any leaf changes. For a precise plan, ask me about your crop, growth stage, and water availability.`
+    ? (await generateChatReply(content, profile ? profileView(profile) : undefined, recent.map((item) => ({ category: item.category, summary: item.summary, result: item.result }))) ??
+      `For your ${profile?.soilType ?? "field"} soil in ${profile?.district ?? "your area"}, start with one small field check before taking action. Keep notes on moisture, crop stage, and any leaf changes. For a precise plan, ask me about your crop, growth stage, and water availability.`)
     : "I can help with crops, soil, irrigation, fertilizer, pests, weather impact on farming, markets, and agriculture schemes. Please ask me a farming-related question.";
   const [savedUser] = await db.insert(chatMessagesTable).values({ userId: userId(req), role: "user", content }).returning();
   const [savedAssistant] = await db.insert(chatMessagesTable).values({ userId: userId(req), role: "assistant", content: assistantContent }).returning();

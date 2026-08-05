@@ -1,1 +1,2 @@
 - [OpenAPI integer compatibility](openapi-integer-compatibility.md) — generated Zod uses an unavailable helper for integer schemas in this workspace; prefer numeric schemas until the generator/runtime versions align.
+- [Gemini model availability](gemini-model-availability.md) — new Gemini API keys may reject older flash models; use a currently supported model and keep a validated fallback.
